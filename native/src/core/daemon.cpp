@@ -178,6 +178,10 @@ static void handle_request_async(int client, int code, const sock_cred &cred) {
     case +RequestCode::ZYGISK:
         zygisk_handler(client, &cred);
         break;
+    case +RequestCode::SOFT_REBOOT:
+        close(client);
+        MagiskD::get().soft_reboot();
+        break;
     default:
         __builtin_unreachable();
     }
@@ -268,6 +272,7 @@ static void handle_request(pollfd *pfd) {
     case +RequestCode::SQLITE_CMD:
     case +RequestCode::DENYLIST:
     case +RequestCode::STOP_DAEMON:
+    case +RequestCode::SOFT_REBOOT:
         if (!is_root) {
             write_int(client, +RespondCode::ROOT_REQUIRED);
             return;

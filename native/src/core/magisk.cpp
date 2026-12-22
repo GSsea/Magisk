@@ -27,6 +27,7 @@ Options:
 Advanced Options (Internal APIs):
    --daemon                  manually start magisk daemon
    --stop                    remove all magisk changes and stop daemon
+   --soft-reboot             restart Android framework and reload Magisk
    --[init trigger]          callback on init triggers. Valid triggers:
                              post-fs-data, service, boot-complete, zygote-restart
    --unlock-blocks           set BLKROSET flag to OFF for all block devices
@@ -88,6 +89,9 @@ int magisk_main(int argc, char *argv[]) {
     } else if (argv[1] == "--stop"sv) {
         int fd = connect_daemon(+RequestCode::STOP_DAEMON);
         return read_int(fd);
+    } else if (argv[1] == "--soft-reboot"sv) {
+        close(connect_daemon(+RequestCode::SOFT_REBOOT, true));
+        return 0;
     } else if (argv[1] == "--post-fs-data"sv) {
         int fd = connect_daemon(+RequestCode::POST_FS_DATA, true);
         struct pollfd pfd = { fd, POLLIN, 0 };

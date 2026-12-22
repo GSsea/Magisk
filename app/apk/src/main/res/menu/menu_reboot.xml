@@ -11,6 +11,10 @@
         android:visible="false" />
 
     <item
+        android:id="@+id/action_reboot_soft"
+        android:title="@string/reboot_soft" />
+
+    <item
         android:id="@+id/action_reboot_recovery"
         android:title="@string/reboot_recovery" />
 

@@ -3,6 +3,7 @@
 #include <sys/sysmacros.h>
 #include <linux/input.h>
 #include <libgen.h>
+#include <algorithm>
 #include <set>
 #include <string>
 
@@ -133,11 +134,19 @@ static bool check_key_combo() {
     return true;
 }
 
+// Set while re-running post-fs-data from a soft reboot
+static bool g_soft_reboot = false;
+
 static bool check_safe_mode() {
     int bootloop_cnt;
     db_settings dbs;
     get_db_settings(dbs, BOOTLOOP_COUNT);
     bootloop_cnt = dbs[BOOTLOOP_COUNT];
+    if (g_soft_reboot) {
+        // Soft reboot is user initiated: do not count it as a bootloop
+        return bootloop_cnt >= 2 || get_prop("persist.sys.safemode", true) == "1" ||
+               get_prop("ro.sys.safemode") == "1";
+    }
     // Increment the bootloop counter
     set_db_settings(BOOTLOOP_COUNT, bootloop_cnt + 1);
     return bootloop_cnt >= 2 || get_prop("persist.sys.safemode", true) == "1" ||
@@ -225,4 +234,121 @@ void MagiskD::boot_complete() const {
     get_manager(0, nullptr, true);
 
     reset_zygisk(true);
+}
+
+// Unmount all module bind mounts and Magisk overlay mounts, while keeping the Magisk
+// tmpfs (e.g. /debug_ramdisk) mounted so Magisk binaries remain accessible.
+static void revert_module_mounts() {
+    string magisk_tmp = get_magisk_tmp();
+    string magisk_tmp_prefix = magisk_tmp + "/";
+    vector<string> targets;
+
+    file_readline(true, "/proc/self/mountinfo", [&](string_view line) -> bool {
+        // Format: id parent major:minor root target opts [optional...] - fstype source superopts
+        vector<string_view> fields;
+        size_t pos = 0;
+        while (pos < line.size()) {
+            while (pos < line.size() && line[pos] == ' ')
+                ++pos;
+            size_t start = pos;
+            while (pos < line.size() && line[pos] != ' ')
+                ++pos;
+            if (pos > start)
+                fields.emplace_back(line.substr(start, pos - start));
+        }
+        if (fields.size() < 7)
+            return true;
+        string_view root = fields[3];
+        string_view target = fields[4];
+        size_t sep = 6;
+        while (sep < fields.size() && fields[sep] != "-"sv)
+            ++sep;
+        if (sep + 2 >= fields.size())
+            return true;
+        string_view fs_type = fields[sep + 1];
+        string_view source = fields[sep + 2];
+
+        // Keep the Magisk tmpfs itself (and everything under it)
+        if (target == magisk_tmp || str_starts(target, magisk_tmp_prefix))
+            return true;
+
+        bool is_module_root = str_starts(root, "/adb/modules"sv) &&
+                              (root.size() == 12 || root[12] == '/');
+        bool is_magisk_overlay = fs_type == "tmpfs"sv && source == "magisk"sv;
+        if (is_module_root || is_magisk_overlay)
+            targets.emplace_back(target);
+        return true;
+    });
+
+    // Unmount deeper mount points first
+    sort(targets.begin(), targets.end(), [](const string &a, const string &b) {
+        if (a.size() != b.size())
+            return a.size() > b.size();
+        return a > b;
+    });
+
+    int cnt = 0;
+    for (const auto &t : targets) {
+        if (umount2(t.data(), MNT_DETACH) == 0)
+            ++cnt;
+    }
+    LOGI("* Unmounted %d old Magisk/module mount(s)\n", cnt);
+}
+
+void MagiskD::soft_reboot() const {
+    LOGI("** soft reboot triggered\n");
+
+    // Make init trigger `boot-complete` again once the framework is back
+    set_prop("sys.boot_completed", "0");
+    set_prop("crashrecovery.rescue_boot_count", "0");
+
+    // Run soft reboot scripts (non-blocking)
+    exec_soft_reboot_scripts();
+
+    // Stop zygote and the framework
+    exec_command_sync("/system/bin/stop");
+    for (int i = 0; i < 200; ++i) {
+        if (get_prop("init.svc.zygote") == "stopped")
+            break;
+        usleep(100000);
+    }
+    sleep(1);
+
+    // Remove all stale module / overlay mounts
+    revert_module_mounts();
+
+    // Reset module list, then re-run post-fs-data stage (remounts modules, reloads props)
+    for (const auto &m : *module_list) {
+        if (m.z32 >= 0)
+            close(m.z32);
+#if defined(__LP64__)
+        if (m.z64 >= 0)
+            close(m.z64);
+#endif
+    }
+    module_list->clear();
+
+    g_soft_reboot = true;
+    bool safe_mode = post_fs_data();
+    g_soft_reboot = false;
+    if (safe_mode) {
+        LOGW("** soft reboot entered safe mode\n");
+    }
+
+    // Restart the framework
+    exec_command_sync("/system/bin/start");
+    usleep(500000);
+
+    // Run service stage scripts
+    late_start();
+
+    // Wait for the framework to finish booting; init will trigger `magisk --boot-complete`
+    for (int i = 0; i < 3000; ++i) {
+        if (get_prop("sys.boot_completed") == "1") {
+            LOGI("** soft reboot completed\n");
+            return;
+        }
+        usleep(100000);
+    }
+    LOGE("** soft reboot timed out waiting for sys.boot_completed\n");
 }

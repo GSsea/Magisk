@@ -11,6 +11,7 @@ import com.topjohnwu.magisk.R
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.ktx.reboot as systemReboot
+import com.topjohnwu.magisk.core.ktx.softReboot as systemSoftReboot
 
 object RebootMenu {
 
@@ -18,6 +19,7 @@ object RebootMenu {
         when (item.itemId) {
             R.id.action_reboot_normal -> systemReboot()
             R.id.action_reboot_userspace -> systemReboot("userspace")
+            R.id.action_reboot_soft -> systemSoftReboot()
             R.id.action_reboot_bootloader -> systemReboot("bootloader")
             R.id.action_reboot_download -> systemReboot("download")
             R.id.action_reboot_edl -> systemReboot("edl")

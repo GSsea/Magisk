@@ -151,6 +151,32 @@ void exec_module_scripts(const char *stage, const vector<string_view> &modules) 
     PFS_DONE()
 }
 
+void exec_soft_reboot_scripts() {
+    LOGI("* Running soft-reboot scripts\n");
+
+    // /data/adb/soft-reboot.d/* (non-blocking)
+    exec_common_scripts("soft-reboot");
+
+    // /data/adb/modules/<id>/soft-reboot.sh for every enabled module (non-blocking)
+    vector<string> names;
+    if (auto dir = xopen_dir(MODULEROOT)) {
+        int dfd = dirfd(dir.get());
+        for (dirent *entry; (entry = xreaddir(dir.get()));) {
+            if (entry->d_type != DT_DIR || entry->d_name == ".core"sv)
+                continue;
+            string disable = string(entry->d_name) + "/disable";
+            if (faccessat(dfd, disable.data(), F_OK, 0) == 0)
+                continue;
+            names.emplace_back(entry->d_name);
+        }
+    }
+    vector<string_view> modules;
+    modules.reserve(names.size());
+    for (const auto &n : names)
+        modules.emplace_back(n);
+    exec_module_scripts("soft-reboot", modules);
+}
+
 constexpr char install_script[] = R"EOF(
 APK=%s
 log -t Magisk "pm_install: $APK"

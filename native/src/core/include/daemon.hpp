@@ -18,6 +18,7 @@ struct MagiskD {
     bool post_fs_data() const;
     void late_start() const;
     void boot_complete() const;
+    void soft_reboot() const;
 
     const rust::MagiskD *operator->() const;
 

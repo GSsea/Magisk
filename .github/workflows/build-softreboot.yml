@@ -1,0 +1,43 @@
+name: Build Magisk (Soft Reboot)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "native/**"
+      - "app/**"
+      - "buildSrc/**"
+      - "build.py"
+      - "gradle.properties"
+      - ".github/workflows/build-softreboot.yml"
+
+jobs:
+  build:
+    name: Build patched Magisk (debug)
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          submodules: "recursive"
+
+      - name: Setup environment
+        uses: ./.github/actions/setup
+        with:
+          is-asset-build: true
+
+      - name: Build debug APK and native binaries
+        run: ./build.py -v all
+
+      - name: Stop gradle daemon
+        run: ./gradlew --stop
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: magisk-softreboot-${{ github.sha }}
+          path: |
+            out
+            app/apk/build/outputs
+          compression-level: 9

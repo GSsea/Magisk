@@ -13,4 +13,9 @@ fun reboot(reason: String = if (Config.recovery) "recovery" else "") {
     Shell.cmd("/system/bin/svc power reboot $reason || /system/bin/reboot $reason").submit()
 }
 
+fun softReboot() {
+    // The daemon performs the soft reboot asynchronously; this command returns immediately
+    Shell.cmd("magisk --soft-reboot").submit()
+}
+
 suspend fun Shell.Job.await() = withContext(Dispatchers.IO) { exec() }

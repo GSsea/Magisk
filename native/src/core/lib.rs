@@ -37,6 +37,7 @@ pub mod ffi {
         SQLITE_CMD,
         REMOVE_MODULES,
         ZYGISK,
+        SOFT_REBOOT,
 
         _STAGE_BARRIER_,
 
