@@ -1,7 +1,12 @@
 package com.topjohnwu.magisk.ui.superuser
 
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
+import androidx.core.view.MenuProvider
+import androidx.navigation.fragment.findNavController
 import com.topjohnwu.magisk.R
 import com.topjohnwu.magisk.arch.BaseFragment
 import com.topjohnwu.magisk.arch.viewModel
@@ -11,7 +16,7 @@ import rikka.recyclerview.addItemSpacing
 import rikka.recyclerview.fixEdgeEffect
 import com.topjohnwu.magisk.core.R as CoreR
 
-class SuperuserFragment : BaseFragment<FragmentSuperuserMd2Binding>() {
+class SuperuserFragment : BaseFragment<FragmentSuperuserMd2Binding>(), MenuProvider {
 
     override val layoutRes = R.layout.fragment_superuser_md2
     override val viewModel by viewModel<SuperuserViewModel>()
@@ -33,4 +38,17 @@ class SuperuserFragment : BaseFragment<FragmentSuperuserMd2Binding>() {
 
     override fun onPreBind(binding: FragmentSuperuserMd2Binding) {}
 
+    override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
+        inflater.inflate(R.menu.menu_superuser_md2, menu)
+    }
+
+    override fun onMenuItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            R.id.action_app_list -> {
+                findNavController().navigate(R.id.action_superuserFragment_to_appListFragment)
+                return true
+            }
+        }
+        return super.onOptionsItemSelected(item)
+    }
 }

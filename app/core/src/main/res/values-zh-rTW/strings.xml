@@ -78,6 +78,7 @@
     <string name="superuser_toggle_notification">通知</string>
     <string name="superuser_toggle_revoke">撤銷</string>
     <string name="superuser_policy_none">目前沒有任何應用程式要求超級使用者的權限。</string>
+    <string name="app_list">應用程式列表</string>
 
     <!--Logs-->
     <string name="log_data_none">您的紀錄是空的，請嘗試使用具備需要超級使用者權限的應用程式。</string>

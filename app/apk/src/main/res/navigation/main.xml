@@ -114,7 +114,23 @@
         android:id="@+id/superuserFragment"
         android:name="com.topjohnwu.magisk.ui.superuser.SuperuserFragment"
         android:label="SuperuserFragment"
-        tools:layout="@layout/fragment_superuser_md2" />
+        tools:layout="@layout/fragment_superuser_md2">
+
+        <action
+            android:id="@+id/action_superuserFragment_to_appListFragment"
+            app:destination="@id/appListFragment"
+            app:enterAnim="@anim/fragment_enter"
+            app:exitAnim="@anim/fragment_exit"
+            app:popEnterAnim="@anim/fragment_enter_pop"
+            app:popExitAnim="@anim/fragment_exit_pop" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/appListFragment"
+        android:name="com.topjohnwu.magisk.ui.superuser.AppListFragment"
+        android:label="AppListFragment"
+        tools:layout="@layout/fragment_app_list_md2" />
 
     <fragment
         android:id="@+id/themeFragment"
